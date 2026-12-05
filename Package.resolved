@@ -1,0 +1,15 @@
+{
+  "originHash" : "98bae2e260b7a6c8a1c1e3912bd9a03828ac38a945b7c785ab1940cdd7c001b9",
+  "pins" : [
+    {
+      "identity" : "swift-syntax",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/swiftlang/swift-syntax.git",
+      "state" : {
+        "revision" : "0687f71944021d616d34d922343dcef086855920",
+        "version" : "600.0.1"
+      }
+    }
+  ],
+  "version" : 3
+}
