@@ -23,9 +23,9 @@ final class MacroExpansionTests: XCTestCase {
             expandedSource: """
             final class Model {
                 func search(_ query: String) async throws -> [String] {
-                    return try await self._exclusiveTask_search.runThrowing(behavior: .firstWins, _ExclusiveTaskThrowingOperation {
+                    return try await self._exclusiveTask_search.runThrowing(behavior: .firstWins) {
                         try await self._exclusiveTask_search_body(query)
-                        })
+                    }
                 }
 
                 private let _exclusiveTask_search = _ExclusiveTaskStorage()
@@ -52,9 +52,9 @@ final class MacroExpansionTests: XCTestCase {
             expandedSource: """
             final class Model {
                 func refresh(force: Bool) async {
-                    return await self._exclusiveTask_refresh.run(behavior: .lastWins, _ExclusiveTaskOperation {
+                    return await self._exclusiveTask_refresh.run(behavior: .lastWins) {
                         await self._exclusiveTask_refresh_body(force: force)
-                        })
+                    }
                 }
 
                 private let _exclusiveTask_refresh = _ExclusiveTaskStorage()

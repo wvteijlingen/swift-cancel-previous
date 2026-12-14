@@ -2,7 +2,9 @@
 
 A Swift macro that runs an `async` method in a managed `Task`, with a selectable
 policy for overlapping calls. Cancellation is cooperative, so the method body
-should check for cancellation or use cancellation-aware operations.
+should check for cancellation or use cancellation-aware operations. Return
+values must be `Sendable`, and captured values must satisfy Swift's concurrency
+safety rules.
 
 ## Usage
 

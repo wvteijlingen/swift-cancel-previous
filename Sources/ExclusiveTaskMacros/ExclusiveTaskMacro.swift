@@ -116,17 +116,17 @@ public struct ExclusiveTaskMacro: PeerMacro, BodyMacro {
         if isThrowing {
             return [
                 """
-                return try await self.\(raw: storage).runThrowing(behavior: \(raw: behavior), _ExclusiveTaskThrowingOperation {
+                return try await self.\(raw: storage).runThrowing(behavior: \(raw: behavior)) {
                     try await \(raw: call)
-                })
+                }
                 """
             ]
         } else {
             return [
                 """
-                return await self.\(raw: storage).run(behavior: \(raw: behavior), _ExclusiveTaskOperation {
+                return await self.\(raw: storage).run(behavior: \(raw: behavior)) {
                     await \(raw: call)
-                })
+                }
                 """
             ]
         }

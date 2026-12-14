@@ -19,6 +19,8 @@ public enum ExclusiveTaskBehavior: Sendable, Equatable {
 /// cancellation may still run to completion and return normally.
 ///
 /// The method must be `async`; it may also `throws` and return a value.
+/// Its return value must be `Sendable`, and captured values must satisfy Swift's
+/// concurrency-safety rules.
 /// Works in regular classes, `@MainActor` classes and actors.
 @attached(peer, names: arbitrary)
 @attached(body)
@@ -29,20 +31,6 @@ public macro ExclusiveTask(_ behavior: ExclusiveTaskBehavior) =
     )
 
 // MARK: - Runtime support used by the macro expansion (not intended for direct use)
-
-public struct _ExclusiveTaskOperation<T>: @unchecked Sendable {
-    let body: () async -> T
-    public init(_ body: @escaping () async -> T) { self.body = body }
-}
-
-public struct _ExclusiveTaskThrowingOperation<T>: @unchecked Sendable {
-    let body: () async throws -> T
-    public init(_ body: @escaping () async throws -> T) { self.body = body }
-}
-
-struct _ExclusiveTaskResult<T>: @unchecked Sendable {
-    let value: T
-}
 
 /// Holds a handle to the current task. Lock-protected so it is safe in non-isolated classes.
 public final class _ExclusiveTaskStorage: @unchecked Sendable {
@@ -88,35 +76,35 @@ public final class _ExclusiveTaskStorage: @unchecked Sendable {
         }
     }
 
-    public func run<T>(
+    public func run<T: Sendable>(
         behavior: ExclusiveTaskBehavior,
-        _ operation: _ExclusiveTaskOperation<T>
+        _ operation: @escaping @Sendable () async -> T
     ) async -> T {
         let task = start(behavior: behavior) { onFinish in
             Task {
                 defer { onFinish() }
-                return _ExclusiveTaskResult(value: await operation.body())
+                return await operation()
             }
         }
         return await withTaskCancellationHandler {
-            await task.value.value
+            await task.value
         } onCancel: {
             task.cancel()
         }
     }
 
-    public func runThrowing<T>(
+    public func runThrowing<T: Sendable>(
         behavior: ExclusiveTaskBehavior,
-        _ operation: _ExclusiveTaskThrowingOperation<T>
+        _ operation: @escaping @Sendable () async throws -> T
     ) async throws -> T {
         let task = start(behavior: behavior) { onFinish in
             Task {
                 defer { onFinish() }
-                return _ExclusiveTaskResult(value: try await operation.body())
+                return try await operation()
             }
         }
         return try await withTaskCancellationHandler {
-            try await task.value.value
+            try await task.value
         } onCancel: {
             task.cancel()
         }
