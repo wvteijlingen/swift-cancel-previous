@@ -3,29 +3,29 @@ import PackageDescription
 import CompilerPluginSupport
 
 let package = Package(
-    name: "CancelPrevious",
+    name: "ExclusiveTask",
     platforms: [.macOS(.v13), .iOS(.v16)],
     products: [
-        .library(name: "CancelPrevious", targets: ["CancelPrevious"]),
+        .library(name: "ExclusiveTask", targets: ["ExclusiveTask"]),
     ],
     dependencies: [
         .package(url: "https://github.com/swiftlang/swift-syntax.git", from: "600.0.0"),
     ],
     targets: [
         .macro(
-            name: "CancelPreviousMacros",
+            name: "ExclusiveTaskMacros",
             dependencies: [
                 .product(name: "SwiftSyntaxMacros", package: "swift-syntax"),
                 .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
             ]
         ),
-        .target(name: "CancelPrevious", dependencies: ["CancelPreviousMacros"]),
-        .executableTarget(name: "Client", dependencies: ["CancelPrevious"]),
+        .target(name: "ExclusiveTask", dependencies: ["ExclusiveTaskMacros"]),
+        .executableTarget(name: "Client", dependencies: ["ExclusiveTask"]),
         .testTarget(
-            name: "CancelPreviousTests",
+            name: "ExclusiveTaskTests",
             dependencies: [
-                "CancelPrevious",
-                "CancelPreviousMacros",
+                "ExclusiveTask",
+                "ExclusiveTaskMacros",
                 .product(name: "SwiftSyntaxMacrosTestSupport", package: "swift-syntax"),
             ]
         ),

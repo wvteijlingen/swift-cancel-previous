@@ -1,4 +1,4 @@
-import CancelPrevious
+import ExclusiveTask
 
 // A regular class. (@unchecked Sendable only because the async method below is
 // called from a different isolation domain in this demo; that is a Swift 6
@@ -6,7 +6,7 @@ import CancelPrevious
 final class SearchModel: @unchecked Sendable {
     var results: [String] = []
 
-    @CancelPrevious
+    @ExclusiveTask(.lastWins)
     func search(_ query: String, limit: Int = 2) async throws -> [String] {
         print("start  \(query)")
         try await Task.sleep(for: .milliseconds(300))   // throws CancellationError if superseded
@@ -24,7 +24,7 @@ final class SearchModel: @unchecked Sendable {
 final class MainActorModel {
     var last = ""
 
-    @CancelPrevious
+    @ExclusiveTask(.lastWins)
     func update(to value: String) async -> String {
         try? await Task.sleep(for: .milliseconds(200))
         guard !Task.isCancelled else { return "cancelled \(value)" }
