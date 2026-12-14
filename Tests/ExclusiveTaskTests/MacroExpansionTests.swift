@@ -67,4 +67,31 @@ final class MacroExpansionTests: XCTestCase {
             macros: macros
         )
     }
+
+    func testGroupedMethodExpansion() {
+        assertMacroExpansion(
+            """
+            final class Model {
+                @ExclusiveTask(.firstWins, group: "refresh")
+                func refresh() async throws {
+                    try await update()
+                }
+            }
+            """,
+            expandedSource: """
+            final class Model {
+                func refresh() async throws {
+                    return try await _ExclusiveTaskStorage.group(for: self, named: "refresh").runThrowing(behavior: .firstWins) {
+                        try await self._exclusiveTask_refresh_body()
+                    }
+                }
+
+                private func _exclusiveTask_refresh_body() async throws   {
+                         try await update()
+                     }
+            }
+            """,
+            macros: macros
+        )
+    }
 }

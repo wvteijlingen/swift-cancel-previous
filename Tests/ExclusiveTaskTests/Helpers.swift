@@ -81,3 +81,23 @@ actor HelperActor {
 
     func snapshot() -> [Int] { applied }
 }
+
+final class GroupedHelper: @unchecked Sendable {
+    let log = Log()
+
+    private func perform(_ value: String) async throws -> String {
+        try await Task.sleep(for: .milliseconds(200))
+        try Task.checkCancellation()
+        await log.append(value)
+        return value
+    }
+
+    @ExclusiveTask(.lastWins, group: "shared")
+    func first() async throws -> String { try await perform("first") }
+
+    @ExclusiveTask(.lastWins, group: "shared")
+    func second() async throws -> String { try await perform("second") }
+
+    @ExclusiveTask(.firstWins, group: "shared")
+    func firstWins() async throws -> String { try await perform("firstWins") }
+}

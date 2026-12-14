@@ -57,6 +57,12 @@ public struct ExclusiveTaskMacro: PeerMacro, BodyMacro {
         return argument.expression.trimmedDescription
     }
 
+    private static func groupArgument(from node: AttributeSyntax) -> String? {
+        guard case .argumentList(let arguments)? = node.arguments else { return nil }
+        return arguments.first { $0.label?.text == "group" }?
+            .expression.trimmedDescription
+    }
+
     // Generates:
     //   private let _exclusiveTask_<name> = _ExclusiveTaskStorage()
     //   private func _exclusiveTask_<name>_body(<same signature>) { <original body> }
@@ -79,15 +85,15 @@ public struct ExclusiveTaskMacro: PeerMacro, BodyMacro {
         let isNonisolated = fn.modifiers.contains { $0.name.tokenKind == .keyword(.nonisolated) }
         let nonisolatedKeyword = isNonisolated ? "nonisolated " : ""
 
-        let storage: DeclSyntax =
-            "private let \(raw: storageName(for: fn)) = _ExclusiveTaskStorage()"
-
         // The signature (parameters, async/throws, return type) is copied unchanged.
         let bodyFunc: DeclSyntax = """
             \(keptAttributes)
             private \(raw: nonisolatedKeyword)func \(raw: bodyName(for: fn))\(fn.genericParameterClause)\(fn.signature) \(fn.genericWhereClause) \(body)
             """
 
+        guard groupArgument(from: node) == nil else { return [bodyFunc] }
+        let storage: DeclSyntax =
+            "private let \(raw: storageName(for: fn)) = _ExclusiveTaskStorage()"
         return [storage, bodyFunc]
     }
 
@@ -110,13 +116,15 @@ public struct ExclusiveTaskMacro: PeerMacro, BodyMacro {
             return label == "_" ? local : "\(label): \(local)"
         }.joined(separator: ", ")
 
-        let storage = storageName(for: fn)
+        let storage = groupArgument(from: node).map {
+            "_ExclusiveTaskStorage.group(for: self, named: \($0))"
+        } ?? "self.\(storageName(for: fn))"
         let call = "self.\(bodyName(for: fn))(\(args))"
 
         if isThrowing {
             return [
                 """
-                return try await self.\(raw: storage).runThrowing(behavior: \(raw: behavior)) {
+                return try await \(raw: storage).runThrowing(behavior: \(raw: behavior)) {
                     try await \(raw: call)
                 }
                 """
@@ -124,7 +132,7 @@ public struct ExclusiveTaskMacro: PeerMacro, BodyMacro {
         } else {
             return [
                 """
-                return await self.\(raw: storage).run(behavior: \(raw: behavior)) {
+                return await \(raw: storage).run(behavior: \(raw: behavior)) {
                     await \(raw: call)
                 }
                 """

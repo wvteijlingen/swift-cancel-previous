@@ -84,6 +84,40 @@ struct BehaviorTests {
     }
 
     @Test
+    func `methods in a group cancel each other`() async throws {
+        let helper = GroupedHelper()
+
+        let first = Task { try await helper.first() }
+        try await Task.sleep(for: .milliseconds(50))
+        let second = Task { try await helper.second() }
+
+        await #expect(throws: CancellationError.self) {
+            _ = try await first.value
+        }
+        #expect(try await second.value == "second")
+        #expect(await helper.log.entries == ["second"])
+    }
+
+    @Test
+    func `groups are per instance and incoming behavior applies`() async throws {
+        let helper = GroupedHelper()
+        let independentHelper = GroupedHelper()
+
+        let first = Task { try await helper.first() }
+        try await Task.sleep(for: .milliseconds(50))
+        let rejected = Task { try await helper.firstWins() }
+        let independent = Task { try await independentHelper.second() }
+
+        #expect(try await first.value == "first")
+        await #expect(throws: CancellationError.self) {
+            _ = try await rejected.value
+        }
+        #expect(try await independent.value == "second")
+        #expect(await helper.log.entries == ["first"])
+        #expect(await independentHelper.log.entries == ["second"])
+    }
+
+    @Test
     func `non throwing variant returns values`() async throws {
         let helper = Helper()
 
