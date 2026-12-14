@@ -6,7 +6,7 @@ import ExclusiveTask
 final class SearchModel: @unchecked Sendable {
     var results: [String] = []
 
-    @ExclusiveTask
+    @ExclusiveTask(.lastWins)
     func search(_ query: String, limit: Int = 2) async throws -> [String] {
         print("start  \(query)")
         try await Task.sleep(for: .milliseconds(300))   // throws CancellationError if superseded
@@ -24,7 +24,7 @@ final class SearchModel: @unchecked Sendable {
 final class MainActorModel {
     var last = ""
 
-    @ExclusiveTask
+    @ExclusiveTask(.lastWins)
     func update(to value: String) async -> String {
         try? await Task.sleep(for: .milliseconds(200))
         guard !Task.isCancelled else { return "cancelled \(value)" }

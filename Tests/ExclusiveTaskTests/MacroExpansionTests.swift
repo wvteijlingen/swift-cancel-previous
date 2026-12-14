@@ -14,7 +14,7 @@ final class MacroExpansionTests: XCTestCase {
         assertMacroExpansion(
             """
             final class Model {
-                @ExclusiveTask
+                @ExclusiveTask(.firstWins)
                 func search(_ query: String) async throws -> [String] {
                     return []
                 }
@@ -23,7 +23,7 @@ final class MacroExpansionTests: XCTestCase {
             expandedSource: """
             final class Model {
                 func search(_ query: String) async throws -> [String] {
-                    return try await self._exclusiveTask_search.runThrowing(_ExclusiveTaskThrowingOperation {
+                    return try await self._exclusiveTask_search.runThrowing(behavior: .firstWins, _ExclusiveTaskThrowingOperation {
                         try await self._exclusiveTask_search_body(query)
                         })
                 }
@@ -43,7 +43,7 @@ final class MacroExpansionTests: XCTestCase {
         assertMacroExpansion(
             """
             final class Model {
-                @ExclusiveTask
+                @ExclusiveTask(.lastWins)
                 func refresh(force: Bool) async {
                     print(force)
                 }
@@ -52,7 +52,7 @@ final class MacroExpansionTests: XCTestCase {
             expandedSource: """
             final class Model {
                 func refresh(force: Bool) async {
-                    return await self._exclusiveTask_refresh.run(_ExclusiveTaskOperation {
+                    return await self._exclusiveTask_refresh.run(behavior: .lastWins, _ExclusiveTaskOperation {
                         await self._exclusiveTask_refresh_body(force: force)
                         })
                 }

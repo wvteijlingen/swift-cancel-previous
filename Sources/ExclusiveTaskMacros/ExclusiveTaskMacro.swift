@@ -8,6 +8,7 @@ enum ExclusiveTaskError: Error, CustomStringConvertible {
     case notAsync
     case unsupportedThrows
     case noBody
+    case missingBehavior
 
     var description: String {
         switch self {
@@ -16,6 +17,7 @@ enum ExclusiveTaskError: Error, CustomStringConvertible {
         case .notAsync:          "@ExclusiveTask methods must be 'async' because each call awaits its task"
         case .unsupportedThrows: "@ExclusiveTask does not support 'rethrows' or typed throws; use plain 'throws'"
         case .noBody:            "@ExclusiveTask requires a method body"
+        case .missingBehavior:   "@ExclusiveTask requires a behavior argument"
         }
     }
 }
@@ -45,6 +47,14 @@ public struct ExclusiveTaskMacro: PeerMacro, BodyMacro {
 
     private static func bodyName(for fn: FunctionDeclSyntax) -> String {
         "_exclusiveTask_\(fn.name.text)_body"
+    }
+
+    private static func behaviorArgument(from node: AttributeSyntax) throws -> String {
+        guard case .argumentList(let arguments)? = node.arguments,
+              let argument = arguments.first else {
+            throw ExclusiveTaskError.missingBehavior
+        }
+        return argument.expression.trimmedDescription
     }
 
     // Generates:
@@ -90,6 +100,7 @@ public struct ExclusiveTaskMacro: PeerMacro, BodyMacro {
     ) throws -> [CodeBlockItemSyntax] {
         let fn = try validated(declaration)
         guard fn.body != nil else { throw ExclusiveTaskError.noBody }
+        let behavior = try behaviorArgument(from: node)
 
         let isThrowing = fn.signature.effectSpecifiers?.throwsClause != nil
 
@@ -105,7 +116,7 @@ public struct ExclusiveTaskMacro: PeerMacro, BodyMacro {
         if isThrowing {
             return [
                 """
-                return try await self.\(raw: storage).runThrowing(_ExclusiveTaskThrowingOperation {
+                return try await self.\(raw: storage).runThrowing(behavior: \(raw: behavior), _ExclusiveTaskThrowingOperation {
                     try await \(raw: call)
                 })
                 """
@@ -113,7 +124,7 @@ public struct ExclusiveTaskMacro: PeerMacro, BodyMacro {
         } else {
             return [
                 """
-                return await self.\(raw: storage).run(_ExclusiveTaskOperation {
+                return await self.\(raw: storage).run(behavior: \(raw: behavior), _ExclusiveTaskOperation {
                     await \(raw: call)
                 })
                 """

@@ -54,6 +54,36 @@ struct BehaviorTests {
     }
 
     @Test
+    func `first call wins while running`() async throws {
+        let helper = Helper()
+
+        let first = Task { try await helper.waitAndAppendLogFirstWins("first") }
+        try await Task.sleep(for: .milliseconds(50))
+        let second = Task { try await helper.waitAndAppendLogFirstWins("second") }
+
+        #expect(try await first.value == "first")
+        await #expect(throws: CancellationError.self) {
+            _ = try await second.value
+        }
+        #expect(await helper.log.entries == ["first"])
+
+        #expect(try await helper.waitAndAppendLogFirstWins("third", delay: 10) == "third")
+        #expect(await helper.log.entries == ["first", "third"])
+    }
+
+    @Test
+    func `first wins cancellation is cooperative for nonthrowing methods`() async {
+        let helper = Helper()
+
+        let first = Task { await helper.waitAndReturnValueFirstWins(1) }
+        try? await Task.sleep(for: .milliseconds(50))
+        let second = Task { await helper.waitAndReturnValueFirstWins(2) }
+
+        #expect(await first.value == (1, false))
+        #expect(await second.value == (2, true))
+    }
+
+    @Test
     func `non throwing variant returns values`() async throws {
         let helper = Helper()
 
