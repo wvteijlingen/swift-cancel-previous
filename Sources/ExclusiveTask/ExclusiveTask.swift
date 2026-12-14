@@ -12,29 +12,29 @@ import Foundation
 /// Works in regular classes, `@MainActor` classes and actors.
 @attached(peer, names: arbitrary)
 @attached(body)
-public macro CancelPrevious() = #externalMacro(
-    module: "CancelPreviousMacros",
-    type: "CancelPreviousMacro"
+public macro ExclusiveTask() = #externalMacro(
+    module: "ExclusiveTaskMacros",
+    type: "ExclusiveTaskMacro"
 )
 
 // MARK: - Runtime support used by the macro expansion (not intended for direct use)
 
-public struct _CancelPreviousOperation<T>: @unchecked Sendable {
+public struct _ExclusiveTaskOperation<T>: @unchecked Sendable {
     let body: () async -> T
     public init(_ body: @escaping () async -> T) { self.body = body }
 }
 
-public struct _CancelPreviousThrowingOperation<T>: @unchecked Sendable {
+public struct _ExclusiveTaskThrowingOperation<T>: @unchecked Sendable {
     let body: () async throws -> T
     public init(_ body: @escaping () async throws -> T) { self.body = body }
 }
 
-struct _CancelPreviousResult<T>: @unchecked Sendable {
+struct _ExclusiveTaskResult<T>: @unchecked Sendable {
     let value: T
 }
 
 /// Holds a handle to the current task. Lock-protected so it is safe in non-isolated classes.
-public final class _CancelPreviousStorage: @unchecked Sendable {
+public final class _ExclusiveTaskStorage: @unchecked Sendable {
     private let lock = NSLock()
     private var cancelCurrent: (@Sendable () -> Void)?
 
@@ -52,9 +52,9 @@ public final class _CancelPreviousStorage: @unchecked Sendable {
         return task
     }
 
-    public func run<T>(_ operation: _CancelPreviousOperation<T>) async -> T {
+    public func run<T>(_ operation: _ExclusiveTaskOperation<T>) async -> T {
         let task = start {
-            Task { _CancelPreviousResult(value: await operation.body()) }
+            Task { _ExclusiveTaskResult(value: await operation.body()) }
         }
         return await withTaskCancellationHandler {
             await task.value.value
@@ -63,9 +63,9 @@ public final class _CancelPreviousStorage: @unchecked Sendable {
         }
     }
 
-    public func runThrowing<T>(_ operation: _CancelPreviousThrowingOperation<T>) async throws -> T {
+    public func runThrowing<T>(_ operation: _ExclusiveTaskThrowingOperation<T>) async throws -> T {
         let task = start {
-            Task { _CancelPreviousResult(value: try await operation.body()) }
+            Task { _ExclusiveTaskResult(value: try await operation.body()) }
         }
         return try await withTaskCancellationHandler {
             try await task.value.value

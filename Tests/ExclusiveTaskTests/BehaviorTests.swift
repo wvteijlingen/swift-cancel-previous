@@ -1,4 +1,4 @@
-import CancelPrevious
+import ExclusiveTask
 import Testing
 
 // MARK: - Tests

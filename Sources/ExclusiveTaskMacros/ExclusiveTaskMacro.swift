@@ -2,7 +2,7 @@ import SwiftCompilerPlugin
 import SwiftSyntax
 import SwiftSyntaxMacros
 
-enum CancelPreviousError: Error, CustomStringConvertible {
+enum ExclusiveTaskError: Error, CustomStringConvertible {
     case notAFunction
     case isStatic
     case notAsync
@@ -11,57 +11,57 @@ enum CancelPreviousError: Error, CustomStringConvertible {
 
     var description: String {
         switch self {
-        case .notAFunction:      "@CancelPrevious can only be applied to methods"
-        case .isStatic:          "@CancelPrevious does not support static methods"
-        case .notAsync:          "@CancelPrevious methods must be 'async' because each call awaits its task"
-        case .unsupportedThrows: "@CancelPrevious does not support 'rethrows' or typed throws; use plain 'throws'"
-        case .noBody:            "@CancelPrevious requires a method body"
+        case .notAFunction:      "@ExclusiveTask can only be applied to methods"
+        case .isStatic:          "@ExclusiveTask does not support static methods"
+        case .notAsync:          "@ExclusiveTask methods must be 'async' because each call awaits its task"
+        case .unsupportedThrows: "@ExclusiveTask does not support 'rethrows' or typed throws; use plain 'throws'"
+        case .noBody:            "@ExclusiveTask requires a method body"
         }
     }
 }
 
-public struct CancelPreviousMacro: PeerMacro, BodyMacro {
+public struct ExclusiveTaskMacro: PeerMacro, BodyMacro {
 
     private static func validated(_ declaration: some DeclSyntaxProtocol) throws -> FunctionDeclSyntax {
         guard let fn = declaration.as(FunctionDeclSyntax.self) else {
-            throw CancelPreviousError.notAFunction
+            throw ExclusiveTaskError.notAFunction
         }
         if fn.modifiers.contains(where: { $0.name.tokenKind == .keyword(.static) || $0.name.tokenKind == .keyword(.class) }) {
-            throw CancelPreviousError.isStatic
+            throw ExclusiveTaskError.isStatic
         }
         guard let effects = fn.signature.effectSpecifiers, effects.asyncSpecifier != nil else {
-            throw CancelPreviousError.notAsync
+            throw ExclusiveTaskError.notAsync
         }
         if let throwsClause = effects.throwsClause,
            throwsClause.throwsSpecifier.tokenKind == .keyword(.rethrows) || throwsClause.type != nil {
-            throw CancelPreviousError.unsupportedThrows
+            throw ExclusiveTaskError.unsupportedThrows
         }
         return fn
     }
 
     private static func storageName(for fn: FunctionDeclSyntax) -> String {
-        "_cancelPrevious_\(fn.name.text)"
+        "_exclusiveTask_\(fn.name.text)"
     }
 
     private static func bodyName(for fn: FunctionDeclSyntax) -> String {
-        "_cancelPrevious_\(fn.name.text)_body"
+        "_exclusiveTask_\(fn.name.text)_body"
     }
 
     // Generates:
-    //   private let _cancelPrevious_<name> = _CancelPreviousStorage()
-    //   private func _cancelPrevious_<name>_body(<same signature>) { <original body> }
+    //   private let _exclusiveTask_<name> = _ExclusiveTaskStorage()
+    //   private func _exclusiveTask_<name>_body(<same signature>) { <original body> }
     public static func expansion(
         of node: AttributeSyntax,
         providingPeersOf declaration: some DeclSyntaxProtocol,
         in context: some MacroExpansionContext
     ) throws -> [DeclSyntax] {
         let fn = try validated(declaration)
-        guard let body = fn.body else { throw CancelPreviousError.noBody }
+        guard let body = fn.body else { throw ExclusiveTaskError.noBody }
 
         // Keep the method's own attributes (e.g. @MainActor), minus this macro.
         let keptAttributes = AttributeListSyntax(fn.attributes.filter { element in
             if case .attribute(let attr) = element,
-               attr.attributeName.trimmedDescription == "CancelPrevious" {
+               attr.attributeName.trimmedDescription == "ExclusiveTask" {
                 return false
             }
             return true
@@ -70,7 +70,7 @@ public struct CancelPreviousMacro: PeerMacro, BodyMacro {
         let nonisolatedKeyword = isNonisolated ? "nonisolated " : ""
 
         let storage: DeclSyntax =
-            "private let \(raw: storageName(for: fn)) = _CancelPreviousStorage()"
+            "private let \(raw: storageName(for: fn)) = _ExclusiveTaskStorage()"
 
         // The signature (parameters, async/throws, return type) is copied unchanged.
         let bodyFunc: DeclSyntax = """
@@ -89,7 +89,7 @@ public struct CancelPreviousMacro: PeerMacro, BodyMacro {
         in context: some MacroExpansionContext
     ) throws -> [CodeBlockItemSyntax] {
         let fn = try validated(declaration)
-        guard fn.body != nil else { throw CancelPreviousError.noBody }
+        guard fn.body != nil else { throw ExclusiveTaskError.noBody }
 
         let isThrowing = fn.signature.effectSpecifiers?.throwsClause != nil
 
@@ -105,7 +105,7 @@ public struct CancelPreviousMacro: PeerMacro, BodyMacro {
         if isThrowing {
             return [
                 """
-                return try await self.\(raw: storage).runThrowing(_CancelPreviousThrowingOperation {
+                return try await self.\(raw: storage).runThrowing(_ExclusiveTaskThrowingOperation {
                     try await \(raw: call)
                 })
                 """
@@ -113,7 +113,7 @@ public struct CancelPreviousMacro: PeerMacro, BodyMacro {
         } else {
             return [
                 """
-                return await self.\(raw: storage).run(_CancelPreviousOperation {
+                return await self.\(raw: storage).run(_ExclusiveTaskOperation {
                     await \(raw: call)
                 })
                 """
@@ -123,6 +123,6 @@ public struct CancelPreviousMacro: PeerMacro, BodyMacro {
 }
 
 @main
-struct CancelPreviousPlugin: CompilerPlugin {
-    let providingMacros: [Macro.Type] = [CancelPreviousMacro.self]
+struct ExclusiveTaskPlugin: CompilerPlugin {
+    let providingMacros: [Macro.Type] = [ExclusiveTaskMacro.self]
 }

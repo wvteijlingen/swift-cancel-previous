@@ -2,10 +2,10 @@ import SwiftSyntaxMacros
 import SwiftSyntaxMacrosTestSupport
 import XCTest
 
-@testable import CancelPreviousMacros
+@testable import ExclusiveTaskMacros
 
 final class MacroExpansionTests: XCTestCase {
-    let macros: [String: Macro.Type] = ["CancelPrevious": CancelPreviousMacro.self]
+    let macros: [String: Macro.Type] = ["ExclusiveTask": ExclusiveTaskMacro.self]
 
     // NOTE: assertMacroExpansion compares whitespace exactly. If a test fails only on
     // formatting, copy the "actual" output from the failure message into `expandedSource`.
@@ -14,7 +14,7 @@ final class MacroExpansionTests: XCTestCase {
         assertMacroExpansion(
             """
             final class Model {
-                @CancelPrevious
+                @ExclusiveTask
                 func search(_ query: String) async throws -> [String] {
                     return []
                 }
@@ -23,14 +23,14 @@ final class MacroExpansionTests: XCTestCase {
             expandedSource: """
             final class Model {
                 func search(_ query: String) async throws -> [String] {
-                    return try await self._cancelPrevious_search.runThrowing(_CancelPreviousThrowingOperation {
-                        try await self._cancelPrevious_search_body(query)
+                    return try await self._exclusiveTask_search.runThrowing(_ExclusiveTaskThrowingOperation {
+                        try await self._exclusiveTask_search_body(query)
                         })
                 }
 
-                private let _cancelPrevious_search = _CancelPreviousStorage()
+                private let _exclusiveTask_search = _ExclusiveTaskStorage()
 
-                private func _cancelPrevious_search_body(_ query: String) async throws -> [String]   {
+                private func _exclusiveTask_search_body(_ query: String) async throws -> [String]   {
                          return []
                      }
             }
@@ -43,7 +43,7 @@ final class MacroExpansionTests: XCTestCase {
         assertMacroExpansion(
             """
             final class Model {
-                @CancelPrevious
+                @ExclusiveTask
                 func refresh(force: Bool) async {
                     print(force)
                 }
@@ -52,14 +52,14 @@ final class MacroExpansionTests: XCTestCase {
             expandedSource: """
             final class Model {
                 func refresh(force: Bool) async {
-                    return await self._cancelPrevious_refresh.run(_CancelPreviousOperation {
-                        await self._cancelPrevious_refresh_body(force: force)
+                    return await self._exclusiveTask_refresh.run(_ExclusiveTaskOperation {
+                        await self._exclusiveTask_refresh_body(force: force)
                         })
                 }
 
-                private let _cancelPrevious_refresh = _CancelPreviousStorage()
+                private let _exclusiveTask_refresh = _ExclusiveTaskStorage()
 
-                private func _cancelPrevious_refresh_body(force: Bool) async   {
+                private func _exclusiveTask_refresh_body(force: Bool) async   {
                          print(force)
                      }
             }

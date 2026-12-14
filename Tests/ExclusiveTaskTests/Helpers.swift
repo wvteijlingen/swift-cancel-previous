@@ -1,4 +1,4 @@
-import CancelPrevious
+import ExclusiveTask
 
 /// Thread-safe log used by the test types.
 actor Log {
@@ -11,7 +11,7 @@ actor Log {
 final class Helper: @unchecked Sendable {
     let log = Log()
 
-    @CancelPrevious
+    @ExclusiveTask
     func waitAndAppendLog(_ query: String, delay: Int = 200) async throws -> String {
         try await Task.sleep(for: .milliseconds(delay))
         try Task.checkCancellation()
@@ -19,7 +19,7 @@ final class Helper: @unchecked Sendable {
         return query
     }
 
-    @CancelPrevious
+    @ExclusiveTask
     func waitForFiveSeconds() async throws {
         do {
             try await Task.sleep(for: .seconds(5))
@@ -30,14 +30,14 @@ final class Helper: @unchecked Sendable {
     }
 
     // Non-throwing variant; the body reports whether it saw cancellation.
-    @CancelPrevious
+    @ExclusiveTask
     func waitAndReturnValue(_ value: Int) async -> (value: Int, wasCancelled: Bool) {
         try? await Task.sleep(for: .milliseconds(200))
         return (value, Task.isCancelled)
     }
 
     // Mixed labeled / unlabeled parameters.
-    @CancelPrevious
+    @ExclusiveTask
     func concatenate(_ source: String, _ count: Int, flag: Bool) async -> String {
         "\(source)-\(count)-\(flag)"
     }
@@ -47,7 +47,7 @@ final class Helper: @unchecked Sendable {
 final class HelperMainActor {
     var applied: [String] = []
 
-    @CancelPrevious
+    @ExclusiveTask
     func waitAndAppendValue(_ value: String) async throws {
         try await Task.sleep(for: .milliseconds(200))
         try Task.checkCancellation()
@@ -58,7 +58,7 @@ final class HelperMainActor {
 actor HelperActor {
     var applied: [Int] = []
 
-    @CancelPrevious
+    @ExclusiveTask
     func waitAndAppendValue(_ value: Int) async throws {
         try await Task.sleep(for: .milliseconds(200))
         try Task.checkCancellation()
